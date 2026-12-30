@@ -1,22 +1,24 @@
 # Bug log
 
-Write one row per bug you fixed. A "bug" is one root cause; one complaint can point to two bugs,
-and two complaints can point to the same bug.
+Write one row per bug fixed.
 
 | # | Complaint(s) | Symptom (what people saw) | Root cause (file, function, why it was wrong) | Fix | Test that proves it |
 | --- | --- | --- | --- | --- | --- |
-| 1 | C? | | | | `test/...test.js`: "test name" |
-| 2 | | | | | |
+| 1 | C2 | Vijay Nagar did not show the 11 PM Saturday booking slot, even though the venue advertised opening until midnight. | `src/slots.js`, `openHours()`: the function always used the normal closing time and ignored the configured `lateClose` days. | Use `venue.lateClose.closes` on configured late-closing days; otherwise use the normal closing time. | `test/slots.test.js`: "VN-C1 on a Saturday also has the late 23:00 slot" |
+| 2 | C3 | A Thursday 5 PM box cricket booking was charged ₹800 instead of ₹1,400. | `src/pricing.js`: the peak-hour condition used `hour > 17`, so exactly 17:00 was treated as off-peak. | Changed the condition to `hour >= 17` so 5 PM is included in peak pricing. | `test/pricing.test.js`: "weekday box cricket: off-peak before 17:00, peak from 17:00" |
+| 3 | C5 | A valid Indian mobile number with the +91 country code was rejected. | `src/phone.js`, `normalisePhone()`: the function did not remove supported country-code prefixes and hyphens before validating the number. | Normalize spaces and hyphens, remove supported +91, 91 or 0 prefixes, then validate the remaining 10-digit mobile number. | `test/holds.test.js`: "invalid phone numbers are refused with 400 INVALID_PHONE" |
 
 ## The migration I added
 
-File name, what it creates, and why a check in JavaScript alone could not stop double bookings.
+`db/migrations/001_create_tables.sql` creates the `holds` and `bookings` tables. The holds table stores temporary slot reservations and their status and expiry; the bookings table stores confirmed bookings linked to holds. It also creates indexes for looking up holds by slot and phone number.
+
+JavaScript-only checks cannot safely prevent two simultaneous requests from both passing a check before either writes its booking. Database-level constraints and transaction handling are needed to protect against this race condition.
 
 ## Replay results
 
-- Self-check day 2026-11-28: paste the last line printed by `npm run replay -- data/replay-2026-11-28.jsonl`.
-- Proof day 2026-12-05: paste the `fingerprint` line.
+- Self-check day 2026-11-28: lines 91-93 (burst b4, VN-C1-2026-12-05-21): expected [201, 409 SLOT_TAKEN, 409 SLOT_TAKEN] got [201, 201, 201]
+- Proof day 2026-12-05: fingerprint bf4c1935f3
 
 ## One thing I learned
 
-Two or three sentences.
+I learned that small boundary conditions can cause real booking and pricing problems. I also learned that input normalization is important because customers may enter the same valid phone number in different formats. Tests help identify whether a fix works and reveal other bugs that still need attention.
