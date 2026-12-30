@@ -23,3 +23,19 @@ JavaScript-only checks cannot safely prevent two simultaneous requests from both
 ## One thing I learned
 
 I learned that small boundary conditions can cause real booking and pricing problems. I also learned that input normalization is important because customers may enter the same valid phone number in different formats. Tests help identify whether a fix works and reveal other bugs that still need attention.
+
+## Remaining bugs under investigation
+
+| Complaint | Symptom | Current status | Tests still failing |
+| --- | --- | --- | --- |
+| C8 | Confirming twice creates two different booking references instead of returning the same booking reference. | Investigated; fix pending. | `test/holds.test.js`: confirming twice returns the same booking (safe to retry). |
+| C9 | Booking page displays incorrect price formatting, including amounts without proper Indian rupee grouping. | Investigated; fix pending. | `test/format.test.js`: paise are shown as rupees; large amounts use Indian grouping; paise are shown only when they are not zero. |
+| C10 | Slots that have already started or are less than 60 minutes away can still appear available and be held. | Investigated; fix pending. | `test/slots.test.js` and `test/holds.test.js`: notice-window tests. |
+
+### Next steps
+
+- C8: Implement safe, idempotent booking confirmation.
+- C9: Correct rupee formatting and Indian number grouping.
+- C10: Correct the timezone and 60-minute booking notice-window validation.
+
+These issues remain outstanding and require further testing.
