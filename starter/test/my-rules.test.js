@@ -19,3 +19,25 @@ test('example: the health check answers', async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { ok: true });
 });
+
+test('expired holds no longer count toward the 2-active-hold limit', async () => {
+  const phone = '9826011111';
+  assert.equal((await app.post('/api/holds', { slotId: 'VN-C1-2026-12-17-18', phone, name: 'Farhan' })).status, 201);
+
+  app.setNow('2026-12-17T10:05:00+05:30');
+  assert.equal((await app.post('/api/holds', { slotId: 'VN-C1-2026-12-17-19', phone, name: 'Farhan' })).status, 201);
+
+  const blocked = await app.post('/api/holds', { slotId: 'VN-C1-2026-12-17-20', phone, name: 'Farhan' });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.error.code, 'HOLD_LIMIT');
+
+  // At 10:10 the first hold expires (now === expiresAt); the second is still active until 10:15.
+  app.setNow('2026-12-17T10:10:00+05:30');
+  assert.equal((await app.post('/api/holds', { slotId: 'VN-C1-2026-12-17-20', phone, name: 'Farhan' })).status, 201);
+
+  const stillLimited = await app.post('/api/holds', { slotId: 'VN-C1-2026-12-17-21', phone, name: 'Farhan' });
+  assert.equal(stillLimited.status, 409);
+  assert.equal(stillLimited.body.error.code, 'HOLD_LIMIT');
+
+  app.setNow('2026-12-17T10:00:00+05:30');
+});

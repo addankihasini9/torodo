@@ -55,8 +55,8 @@ export function isBookable(date, hour, now) {
 export async function gridFor(db, pitch, date, now) {
   const rows = db.prepare(
     `SELECT slot_id, status FROM holds
-     WHERE pitch_id = ? AND slot_id LIKE ? AND status IN ('active', 'confirmed')`,
-  ).all(pitch.id, `${pitch.id}-${date}-%`);
+     WHERE pitch_id = ? AND slot_id LIKE ? AND (status = 'confirmed' OR (status = 'active' AND expires_at > ?))`,
+  ).all(pitch.id, `${pitch.id}-${date}-%`, now);
   const state = new Map();
   for (const row of rows) {
     if (row.status === 'confirmed' || state.get(row.slot_id) === 'booked') state.set(row.slot_id, 'booked');

@@ -39,11 +39,15 @@ export async function createHold(db, body, now) {
     throw new ApiError(422, 'TOO_FAR', 'Slots can be booked up to 14 days ahead.');
   }
 
-  const active = db.prepare(`SELECT COUNT(*) AS n FROM holds WHERE phone = ? AND status = 'active'`).get(phone).n;
+  const active = db.prepare(
+    `SELECT COUNT(*) AS n FROM holds WHERE phone = ? AND status = 'active' AND expires_at > ?`,
+  ).get(phone, now).n;
   if (active >= MAX_ACTIVE_HOLDS) {
     throw new ApiError(409, 'HOLD_LIMIT', 'You already hold 2 slots. Confirm or release one first.');
   }
-  const taken = db.prepare(`SELECT id FROM holds WHERE slot_id = ? AND status IN ('active', 'confirmed')`).get(slot.slotId);
+  const taken = db.prepare(
+    `SELECT id FROM holds WHERE slot_id = ? AND (status = 'confirmed' OR (status = 'active' AND expires_at > ?))`,
+  ).get(slot.slotId, now);
   if (taken) throw new ApiError(409, 'SLOT_TAKEN', 'Someone else is holding or has booked this slot.');
 
   const amountPaise = await priceFor(slot.pitch, slot.date, slot.hour);
@@ -60,6 +64,9 @@ export function confirmHold(db, holdId, now) {
   const hold = db.prepare('SELECT * FROM holds WHERE id = ?').get(holdId);
   if (!hold) throw new ApiError(404, 'NO_SUCH_HOLD', 'There is no such hold.');
   if (hold.status === 'released') throw new ApiError(409, 'HOLD_RELEASED', 'This hold was released.');
+  if (hold.status === 'active' && now >= hold.expires_at) {
+    throw new ApiError(410, 'HOLD_EXPIRED', 'This hold has expired.');
+  }
 
   const ref = newBookingRef();
   db.prepare(`UPDATE holds SET status = 'confirmed' WHERE id = ?`).run(holdId);
