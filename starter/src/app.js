@@ -26,6 +26,11 @@ export function createApp({ dbPath = ':memory:' } = {}) {
         throw new ApiError(404, 'NOT_FOUND', 'No such API route.');
       }
       if (req.method === 'GET' || req.method === 'HEAD') {
+        if (url.pathname === '/favicon.ico') {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
         await serveStatic(PUBLIC_DIR, url.pathname, res);
         return;
       }
