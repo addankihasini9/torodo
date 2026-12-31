@@ -2,7 +2,7 @@
 // Rules: booking-rules.md sections 1 and 3.
 import { getPitch } from './venues.js';
 import { priceFor } from './pricing.js';
-import { daysBetween, istParts, isValidDate, weekdayOf } from './ist.js';
+import { daysBetween, istMs, istParts, isValidDate, weekdayOf } from './ist.js';
 
 const SLOT_ID_RE = /^([A-Z]+-[A-Z]\d)-(\d{4}-\d{2}-\d{2})-(\d{2})$/;
 const MIN_NOTICE_MS = 60 * 60 * 1000;
@@ -41,9 +41,9 @@ export function slotExists(slot) {
   return openHours(slot.pitch, slot.date).includes(slot.hour);
 }
 
-/** When the slot starts, in milliseconds since 1970. */
+/** When the slot starts, in milliseconds since 1970 (IST). */
 export function slotStartMs(date, hour) {
-  return new Date(`${date}T${hh(hour)}:00`).getTime();
+  return istMs(date, hour);
 }
 
 /** True if a free slot may be held right now (section 3: notice and how far ahead). */
